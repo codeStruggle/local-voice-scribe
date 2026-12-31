@@ -27,6 +27,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg gcc libc
  && apt-get purge -y gcc libc6-dev && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 COPY --from=models /models /models
 COPY app /app
+COPY LICENSE /licenses/LICENSE
+COPY licenses /licenses
 WORKDIR /app
 ENV MODELS_DIR=/models DATA_DIR=/data PYTHONUNBUFFERED=1
 EXPOSE 8090

@@ -5,4 +5,5 @@ assets
 tests
 .env
 **/__pycache__
-*.md
+/*.md
+docs

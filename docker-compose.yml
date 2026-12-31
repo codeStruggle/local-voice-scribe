@@ -1,7 +1,6 @@
 services:
   local-voice-scribe:
-    build: .
-    image: local-voice-scribe:local
+    image: ghcr.io/codestruggle/local-voice-scribe:latest
     container_name: local-voice-scribe
     restart: unless-stopped
     ports:

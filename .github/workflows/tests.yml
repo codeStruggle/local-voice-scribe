@@ -12,13 +12,13 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: docker compose config -q
-      - run: docker build -t local-voice-scribe:local .
-      - run: docker run -d --name app -p 8090:8090 -e APP_PASSWORD=test local-voice-scribe:local
+      - run: docker build -t app .
+      - run: docker run -d --name app -p 8090:8090 -e APP_PASSWORD=test app
       - name: Transcribe a real recording
         run: |
           curl -fsSL --retry 3 -o /tmp/four.wav https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/0-four-speakers-zh.wav
           python3 tests/smoke.py http://127.0.0.1:8090 test /tmp/four.wav
       - if: always()
-        run: docker logs app; docker image ls local-voice-scribe
+        run: docker logs app

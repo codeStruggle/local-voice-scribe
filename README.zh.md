@@ -15,22 +15,28 @@
 - 点时间就从那里播放；可复制全文，或导出 TXT、SRT 字幕
 - 多条短语音可以合成一份记录
 - 网页录音时每隔几秒就传到服务器，页面意外关闭也只丢一点
-- 录音不离开你的服务器，只有构建镜像时需要外网
+- 录音不离开你的服务器，只有下载镜像时需要外网
 
 识别主要针对**中文**，也支持英语、日语、韩语和粤语，暂不支持德语。
 
 ## 安装
 
-需要 Docker 和 Compose、64 位 CPU；转 1 小时录音约需 2 GB 内存。
+需要 Docker 和 Compose、x86-64 CPU；转 1 小时录音约需 2 GB 内存。
 
 ```bash
-git clone https://github.com/codeStruggle/local-voice-scribe
-cd local-voice-scribe
+mkdir local-voice-scribe && cd local-voice-scribe
+curl -fLO https://raw.githubusercontent.com/codeStruggle/local-voice-scribe/main/docker-compose.yml
 echo 'APP_PASSWORD=换成你自己的密码' > .env
-docker compose up -d --build
+docker compose up -d
 ```
 
-第一次构建会下载约 210 MB 模型并校验。完成后打开 `http://服务器IP:8090`，用户名随便填，密码是上面设置的那个。
+镜像里已经带有语音模型。启动后打开 `http://服务器IP:8090`，用户名随便填，密码是上面设置的那个。
+
+**更新：** `docker compose pull && docker compose up -d`
+
+**固定版本：** 把 `docker-compose.yml` 里的 `latest` 换成 [Releases](https://github.com/codeStruggle/local-voice-scribe/releases) 里的版本号，例如 `0.1.0`。
+
+**自己构建：** 克隆仓库后运行 `docker build -t ghcr.io/codestruggle/local-voice-scribe:latest .`
 
 ## 网页录音需要 HTTPS
 
@@ -67,7 +73,7 @@ proxy_read_timeout 600s;
 
 ## 模型和许可
 
-代码使用 [MIT 许可证](LICENSE)。模型单独下载，各有自己的许可：
+代码使用 [MIT 许可证](LICENSE)。镜像里的模型各有自己的许可（[说明和全文](licenses/README.md)）：
 [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice)（FunASR 模型许可）、
 [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0)、
 [3D-Speaker ERes2Net](https://github.com/modelscope/3D-Speaker)、

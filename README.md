@@ -15,22 +15,28 @@ Self-hosted transcription for meetings and voice messages, with speaker separati
 - Click a time stamp to hear that spot; copy the text or export TXT and SRT
 - Joins many short voice messages into one transcript
 - While recording, audio is sent to the server every few seconds, so little is lost if the page closes
-- Nothing leaves your server. Internet access is needed only to build the image
+- Nothing leaves your server. Internet access is needed only to download the image
 
 Recognition is tuned for **Chinese**. English, Japanese, Korean and Cantonese also work. German is not supported yet. The web page is in Chinese only for now.
 
 ## Install
 
-You need Docker with Compose, about 2 GB of RAM for a one-hour recording and a 64-bit CPU.
+You need Docker with Compose, about 2 GB of RAM for a one-hour recording and an x86-64 CPU.
 
 ```bash
-git clone https://github.com/codeStruggle/local-voice-scribe
-cd local-voice-scribe
+mkdir local-voice-scribe && cd local-voice-scribe
+curl -fLO https://raw.githubusercontent.com/codeStruggle/local-voice-scribe/main/docker-compose.yml
 echo 'APP_PASSWORD=choose-a-password' > .env
-docker compose up -d --build
+docker compose up -d
 ```
 
-The first build downloads about 210 MB of speech models and checks them. Then open `http://SERVER-IP:8090`. Any user name works; the password is the one you chose.
+The image already contains the speech models. Then open `http://SERVER-IP:8090`. Any user name works; the password is the one you chose.
+
+**Update:** `docker compose pull && docker compose up -d`
+
+**Fixed version:** replace `latest` in `docker-compose.yml` with a version from the [releases](https://github.com/codeStruggle/local-voice-scribe/releases), for example `0.1.0`.
+
+**Build it yourself:** clone the repository and run `docker build -t ghcr.io/codestruggle/local-voice-scribe:latest .`
 
 ## Recording in the browser needs HTTPS
 
@@ -67,7 +73,7 @@ Transcripts and compressed audio (about 21 MB per hour) are stored in `./data`. 
 
 ## Models and licence
 
-The code is under the [MIT licence](LICENSE). The models are downloaded separately and have their own licences:
+The code is under the [MIT licence](LICENSE). The models in the image have their own licences ([details and full texts](licenses/README.md)):
 [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) (FunASR model licence),
 [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0),
 [3D-Speaker ERes2Net](https://github.com/modelscope/3D-Speaker) and
