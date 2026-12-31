@@ -1,0 +1,75 @@
+<img src="assets/icon.svg" width="72" align="left" alt="">
+
+# Local Voice Scribe（本地录音转文字）
+
+在自己的服务器上把会议录音和语音消息转成文字，并区分说话人。只用 CPU，转写时不需要外网。
+
+[English](README.md) | **中文**
+
+<img src="assets/screenshot.png" width="320" alt="四位说话人的文字记录和播放器">
+
+## 功能
+
+- 上传录音或视频（m4a、mp3、wav、mp4、amr、微信 silk 等），或直接在网页里录音
+- 区分说话人，可以改名，也可以修改文字
+- 点时间就从那里播放；可复制全文，或导出 TXT、SRT 字幕
+- 多条短语音可以合成一份记录
+- 网页录音时每隔几秒就传到服务器，页面意外关闭也只丢一点
+- 录音不离开你的服务器，只有构建镜像时需要外网
+
+识别主要针对**中文**，也支持英语、日语、韩语和粤语，暂不支持德语。
+
+## 安装
+
+需要 Docker 和 Compose、64 位 CPU；转 1 小时录音约需 2 GB 内存。
+
+```bash
+git clone https://github.com/codeStruggle/local-voice-scribe
+cd local-voice-scribe
+echo 'APP_PASSWORD=换成你自己的密码' > .env
+docker compose up -d --build
+```
+
+第一次构建会下载约 210 MB 模型并校验。完成后打开 `http://服务器IP:8090`，用户名随便填，密码是上面设置的那个。
+
+## 网页录音需要 HTTPS
+
+浏览器只允许 HTTPS 页面使用麦克风，所以前面要有反向代理。Nginx 或 Nginx Proxy Manager 的 Advanced 里加上：
+
+```nginx
+client_max_body_size 2100m;
+proxy_request_buffering off;
+proxy_read_timeout 600s;
+```
+
+录音时保持屏幕亮着，不要离开页面。很长的会议更适合用手机自带的录音机，结束后再上传。
+
+没有设密码就不要开放到外网。录音前请征得所有人同意，在很多国家私自录音是犯罪。
+
+## 设置
+
+在 `docker-compose.yml` 里：
+
+| 设置 | 含义 |
+|---|---|
+| `APP_PASSWORD` | 密码，留空就没有密码；写在 `.env` 里 |
+| `THREADS`、`cpus` | 转写最多占用多少 CPU |
+| `MAX_UPLOAD_GB` | 每条记录的上传上限 |
+| `mem_limit` | 很长的录音提示内存不足时调大 |
+
+文字和压缩后的音频（每小时约 21 MB）保存在 `./data`。原始文件转写成功后删除；删除一条记录会删掉它的全部内容。
+
+## 须知
+
+- 在双核测试机上，1 小时录音约需 12 分钟、1.4 GB 内存。
+- 自动判断偶尔会多认出一个说话人。知道人数时，上传前直接选人数。
+- 几个人同时说话时，只会转写其中一人。
+
+## 模型和许可
+
+代码使用 [MIT 许可证](LICENSE)。模型单独下载，各有自己的许可：
+[SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice)（FunASR 模型许可）、
+[pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0)、
+[3D-Speaker ERes2Net](https://github.com/modelscope/3D-Speaker)、
+[Silero VAD](https://github.com/snakers4/silero-vad)，
+由 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 运行。

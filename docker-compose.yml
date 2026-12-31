@@ -1,0 +1,17 @@
+services:
+  local-voice-scribe:
+    build: .
+    image: local-voice-scribe:local
+    container_name: local-voice-scribe
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./data:/data
+    environment:
+      TZ: Europe/Berlin
+      THREADS: 3               # recognition threads
+      MAX_UPLOAD_GB: 2         # upload limit per transcript
+      APP_PASSWORD: ${APP_PASSWORD:-}   # set it in .env; empty = no password
+    cpus: 3                    # CPU cores it may use at most
+    mem_limit: 4g

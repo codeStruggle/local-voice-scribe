@@ -1,0 +1,5 @@
+fastapi==0.170.8
+uvicorn==0.58.0
+numpy==2.6.0
+sherpa-onnx==2.0.4
+pilk==0.2.4
