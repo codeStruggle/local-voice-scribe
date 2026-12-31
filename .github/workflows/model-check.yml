@@ -25,6 +25,7 @@ jobs:
           python-version: "3.13"
       - run: pip install -q $(grep -E "^(numpy|sherpa-onnx)==" app/requirements.txt)
       - run: python tests/check_models.py report.md | tee out.txt
+        shell: bash          # pipefail: a crash of the script must not look like "no news"
       - name: Open an issue
         run: |
           TITLE=$(sed -n 's/^title=//p' out.txt)
