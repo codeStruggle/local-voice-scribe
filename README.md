@@ -21,7 +21,7 @@ Recognition is tuned for **Chinese**. English, Japanese, Korean and Cantonese al
 
 ## Install
 
-You need Docker with Compose, about 2 GB of RAM for a one-hour recording and an x86-64 CPU.
+You need Docker with Compose, about 2 GB of RAM for a one-hour recording and a 64-bit CPU: x86-64 or ARM64 (Apple Silicon, for example). Docker picks the right image by itself.
 
 ```bash
 mkdir local-voice-scribe && cd local-voice-scribe
@@ -67,6 +67,7 @@ Transcripts and compressed audio (about 21 MB per hour) are stored in `./data`. 
 
 ## Good to know
 
+- On a Mac, Docker Desktop must be running. Containers there use only the CPU, not the Apple GPU or Neural Engine.
 - One hour of audio took about 12 minutes and 1.4 GB of RAM on a 2-core test machine.
 - Automatic speaker detection sometimes finds one speaker too many. If you know the number, choose it before you upload.
 - When people talk at the same time, only one of them is transcribed.

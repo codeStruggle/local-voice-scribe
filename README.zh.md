@@ -21,7 +21,7 @@
 
 ## 安装
 
-需要 Docker 和 Compose、x86-64 CPU；转 1 小时录音约需 2 GB 内存。
+需要 Docker 和 Compose，以及 64 位 CPU：x86-64 或 ARM64（例如苹果芯片），Docker 会自动选对镜像。转 1 小时录音约需 2 GB 内存。
 
 ```bash
 mkdir local-voice-scribe && cd local-voice-scribe
@@ -67,6 +67,7 @@ proxy_read_timeout 600s;
 
 ## 须知
 
+- 在 Mac 上要保持 Docker Desktop 运行。容器只能用 CPU，用不到苹果的 GPU 和神经引擎。
 - 在双核测试机上，1 小时录音约需 12 分钟、1.4 GB 内存。
 - 自动判断偶尔会多认出一个说话人。知道人数时，上传前直接选人数。
 - 几个人同时说话时，只会转写其中一人。

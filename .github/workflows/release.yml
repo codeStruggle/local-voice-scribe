@@ -1,47 +1,69 @@
 name: Release
 
-# Publish a release with a tag such as v0.1.0 on GitHub (or push the tag): build, test, publish the image, complete the release.
+# Publish a release with a tag such as v0.1.0 on GitHub (or push the tag).
+# Both images are built and tested on real machines; only if both pass, the version and "latest" are published.
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 env:
   IMAGE: ghcr.io/codestruggle/local-voice-scribe
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
+  image:
+    strategy:
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v5
       - name: Build
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          docker build \
+          echo "TAG=$IMAGE:$VERSION-${{ matrix.arch }}" >> "$GITHUB_ENV"
+          docker build --provenance=false \
             --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
             --label org.opencontainers.image.version="$VERSION" \
             --label org.opencontainers.image.revision="$GITHUB_SHA" \
             --label org.opencontainers.image.description="Self-hosted transcription for meetings and voice messages, with speaker separation" \
-            -t "$IMAGE:$VERSION" -t "$IMAGE:latest" .
+            -t "$IMAGE:$VERSION-${{ matrix.arch }}" .
       - name: Test this exact image
         run: |
-          docker run -d --name app -p 8090:8090 -e APP_PASSWORD=test "$IMAGE:$VERSION"
+          docker run -d --name app -p 8090:8090 -e APP_PASSWORD=test "$TAG"
           curl -fsSL --retry 3 -o /tmp/four.wav https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/0-four-speakers-zh.wav
           python3 tests/smoke.py http://127.0.0.1:8090 test /tmp/four.wav
-      - name: Publish the image
+      - name: Upload the image
         env:
           TOKEN: ${{ github.token }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$VERSION"
-          docker push "$IMAGE:latest"
+          docker push "$TAG"
+
+  publish:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Publish version and latest for both architectures
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:$VERSION" -t "$IMAGE:latest" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
       - name: Complete the release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           # The release may already exist: publishing one on the GitHub website creates the tag that starts this job
           NOTES="docs/releases/$GITHUB_REF_NAME.md"
