@@ -13,7 +13,8 @@ Self-hosted transcription for meetings and voice messages, with speaker separati
 - Upload recordings or videos (m4a, mp3, wav, mp4, amr, WeChat silk and others), or record in the browser
 - Two modes: **Accurate** (Qwen3-ASR, the default) and **Fast** (SenseVoice)
 - Splits the text into sentences. Click a time stamp to hear that sentence
-- Tells speakers apart. You can rename them and correct the text
+- Tells speakers apart, including short interjections. Change the number of speakers later and the transcript is regrouped at once, without transcribing again
+- Rename speakers, give a sentence to someone else, and correct the text
 - Copy the text or export TXT and SRT
 - Joins many short voice messages into one transcript
 - While recording, audio is sent to the server every few seconds, so little is lost if the page closes
@@ -91,10 +92,11 @@ Transcripts and compressed audio (about 21 MB per hour) are stored in `./data`. 
 ## Good to know
 
 - On a Mac, Docker Desktop must be running. Containers there use only the CPU, not the Apple GPU or Neural Engine.
-- On a 2-core test machine, one hour of audio takes about 20 to 35 minutes in Accurate mode and about 12 minutes in Fast mode. Both need up to about 2 GB of RAM.
+- On a 2-core test machine, one hour of audio takes about 20 to 35 minutes in Accurate mode (up to 2 GB of RAM) and about 5 minutes in Fast mode (under 1 GB).
 - Accurate mode makes clearly fewer mistakes in fast speech, laughter and interjections. Its word times are estimated from the Fast model, so subtitles can be off by a fraction of a second.
-- Short interjections such as "yes" or "wow" from someone else usually end up with the main speaker.
-- Automatic speaker detection sometimes finds one speaker too many. If you know the number, choose it before you upload.
+- Interjections of less than about half a second, such as "yes" or "wow", usually end up with the main speaker.
+- Someone who says very little may be missed by automatic detection. If you know the number of speakers, choose it: before the upload, or later on the transcript page.
+- To tell speakers apart, voice prints are stored with each transcript in `./data`. They never leave your server and are deleted together with the transcript.
 - When people talk at the same time, only one of them is transcribed.
 
 ## Models and licence
@@ -102,7 +104,6 @@ Transcripts and compressed audio (about 21 MB per hour) are stored in `./data`. 
 The code is under the [MIT licence](LICENSE). The models in the image have their own licences ([details and full texts](licenses/README.md)):
 [Qwen3-ASR 0.6B](https://github.com/QwenLM/Qwen3-ASR),
 [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) (FunASR model licence),
-[pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0),
-[3D-Speaker ERes2Net](https://github.com/modelscope/3D-Speaker) and
+[3D-Speaker CAM++](https://github.com/modelscope/3D-Speaker) and
 [Silero VAD](https://github.com/snakers4/silero-vad).
 They run on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).

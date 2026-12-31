@@ -4,6 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
+import speakers
+
 SR = 16000
 MODELS = Path(os.environ.get("MODELS_DIR", "/models"))
 THREADS = max(1, int(os.environ.get("THREADS", "3")))
@@ -59,24 +61,6 @@ def decode(src: Path, out):
     return n
 
 
-def diarize(x, speakers, report):
-    import sherpa_onnx as s
-    cfg = s.OfflineSpeakerDiarizationConfig(
-        segmentation=s.OfflineSpeakerSegmentationModelConfig(
-            pyannote=s.OfflineSpeakerSegmentationPyannoteModelConfig(model=str(MODELS / "segmentation.onnx")),
-            num_threads=THREADS),
-        embedding=s.SpeakerEmbeddingExtractorConfig(model=str(MODELS / "speaker.onnx"), num_threads=THREADS),
-        clustering=s.FastClusteringConfig(num_clusters=speakers if speakers > 0 else -1, threshold=0.8),
-        min_duration_on=0.3, min_duration_off=0.5)
-    sd = s.OfflineSpeakerDiarization(cfg)
-
-    def cb(done, total):
-        report(done / max(1, total))
-        return 0
-    res = sd.process(x, callback=cb).sort_by_start_time()
-    return [(r.start, r.end, int(r.speaker)) for r in res]
-
-
 def vad(pcm, report):
     import sherpa_onnx as s
     c = s.VadModelConfig()
@@ -92,7 +76,7 @@ def vad(pcm, report):
     def drain():
         while not v.empty():
             a = v.front
-            out.append((a.start / SR, (a.start + len(a.samples)) / SR, 0))
+            out.append((a.start / SR, (a.start + len(a.samples)) / SR))
             v.pop()
     for i in range(0, n - w + 1, w):
         v.accept_waveform(pcm[i:i + w].astype(np.float32) / 32768)
@@ -122,36 +106,20 @@ def split_long(pcm, a, b):
     return out
 
 
-def plan(turns, pcm, bounds):
-    """Turns -> pieces to recognise: no overlaps, joined per speaker, never across a file border."""
-    clean, end = [], 0.0
-    for a, b, spk in sorted(turns):
-        if a < end:                        # two people at once: share the overlap
-            if b <= end:
-                continue
-            a = (a + end) / 2
-            if clean:
-                clean[-1][1] = max(clean[-1][0] + 0.2, min(clean[-1][1], a))
-        if b - a < 0.25:
-            continue
-        for fa, fb in bounds:
-            s, e = max(a, fa), min(b, fb)
-            if e - s >= 0.2:
-                clean.append([s, e, spk, fa])
-        end = max(end, b)
+def plan(speech, pcm, bounds):
+    """Speech -> pieces to recognise: neighbours joined up to MAX_SEG, never across a file border."""
     merged = []
-    for t in clean:
-        m = merged[-1] if merged else None
-        if m and m[2] == t[2] and m[3] == t[3] and t[0] - m[1] < 1.0 and t[1] - m[0] <= MAX_SEG:
-            m[1] = t[1]
-        else:
-            merged.append(t)
-    out = []
-    for a, b, spk, fa in merged:
-        fb = next(e for s, e in bounds if s == fa)
-        a, b = max(a - 0.12, fa), min(b + 0.12, fb)
-        out += [(s, e, spk, more) for s, e, more in split_long(pcm, a, b)]
-    return out
+    for a, b in speech:
+        for fa, fb in bounds:
+            x, y = max(a, fa), min(b, fb)
+            if y - x < 0.2:
+                continue
+            m = merged[-1] if merged else None
+            if m and m[2] == fa and x - m[1] < 1.0 and y - m[0] <= MAX_SEG:
+                m[1] = y
+            else:
+                merged.append([x, y, fa, fb])
+    return [p for a, b, fa, fb in merged for p in split_long(pcm, max(a - 0.12, fa), min(b + 0.12, fb))]
 
 
 def recogniser(kind, language):
@@ -224,12 +192,13 @@ def width(text):
     return sum(1 if c.isascii() else 2 for c in text)
 
 
-def split_text(text, marks, least, most):
-    """Start and end positions of sentence-like parts, at least `least` wide; only very long ones are cut elsewhere."""
+def split_text(text, marks, least, most, comma=None):
+    """Start and end positions of sentence-like parts, at least `least` wide. From the width `comma` on, a comma is
+    enough; only very long parts are cut elsewhere."""
     out, start = [], 0
     for i in range(len(text)):
         w = width(text[start:i + 1])
-        if is_end(text, i, marks) and w >= least or w >= most and not (text[i].isascii() and text[i].isalnum()):
+        if is_end(text, i, marks) and w >= least or comma and w >= comma and is_end(text, i, marks + "，,；;") or w >= most and not (text[i].isascii() and text[i].isalnum()):
             if letters(text[i + 1:]):
                 out.append((start, i + 1))
                 start = i + 1
@@ -239,17 +208,33 @@ def split_text(text, marks, least, most):
     return out
 
 
-def sentences(text, t, offset, end):
-    """[(start, end, text, cues)]: one entry per sentence, each with subtitle-sized cues."""
+def sentences(text, t):
+    """[(start, end, text, cues)]: one entry per sentence, each with subtitle-sized cues. t: absolute time per character."""
     def span(a, b):
-        last = b >= len(text)
-        return round(offset + float(t[a]), 2), round(end if last else offset + float(t[b]), 2)
+        return round(float(t[a]), 2), round(float(t[b]), 2)
     out = []
-    for a, b in split_text(text, ENDS, 24, 200):
+    for a, b in split_text(text, ENDS, 24, 200, 60):
         part = text[a:b]
         cs = [[*span(a + x, a + y), part[x:y].strip()] for x, y in split_text(part, ENDS + "，,；;、：", 28, 60)]
-        out.append((*span(a, b), part.strip(), cs))
+        out.append((*span(a, b), part.strip().lstrip("，,、。；;").strip(), cs))
     return out
+
+
+def segments(job: Path, want):
+    """Build the transcript from the recognised words and the voice prints. Fast: no audio is needed."""
+    words = json.loads((job / "words.json").read_text("utf-8"))
+    line = np.zeros(int(words["duration"] * 10) + 2, int)
+    if want != 1 and (job / "voices.npz").exists():
+        v = np.load(job / "voices.npz")
+        line = speakers.timeline(v["starts"], v["prints"].astype(np.float32), want, words["duration"])
+    order, segs = {}, []
+    for p in words["pieces"]:
+        for a, b, spk in speakers.by_speaker(p["text"], p["times"], line):
+            who = order.setdefault(spk, len(order))
+            for start, stop, part, cs in sentences(p["text"][a:b], p["times"][a:b + 1]):
+                cs[0][2] = cs[0][2].lstrip("，,、。；;").strip()
+                segs.append({"start": start, "end": stop, "speaker": who, "file": p["file"], "text": part, "cues": cs})
+    return segs, {str(i): "" for i in range(len(order))} if want != 1 else {}
 
 
 def run(job: Path):
@@ -284,18 +269,16 @@ def run(job: Path):
                     str(pcm_path), "-c:a", "aac", "-b:a", "48k", "-movflags", "+faststart", str(job / "audio.m4a")], check=True)
 
     want = int(meta.get("speakers", 0))    # 0 automatic, 1 do not separate, n fixed
-    if want == 1:
-        turns = vad(pcm, lambda f: report("vad", f))
-    else:
-        x = pcm.astype(np.float32) / 32768
-        turns = diarize(x, want, lambda f: report("speakers", f))
-        del x
-    pieces = plan(turns, pcm, real)
+    speech = vad(pcm, lambda f: report("vad", f))
+    if want != 1:
+        starts, prints = speakers.voice_prints(pcm, speech, str(MODELS / "speaker.onnx"), THREADS, lambda f: report("speakers", f))
+        np.savez_compressed(job / "voices.npz", starts=starts, prints=prints.astype(np.float16))
+    pieces = plan(speech, pcm, real)
 
     # The fast model always runs: it finds out where there is speech and when each word was said
     accurate = meta.get("engine", "accurate") == "accurate"
     rec, heard = recogniser("fast", meta.get("language", "auto")), []
-    for k, (a, b, _, _) in enumerate(pieces):
+    for k, (a, b, _) in enumerate(pieces):
         r = recognise(rec, pcm, a, b)
         heard.append((r.text.strip(), list(r.tokens), list(r.timestamps)))
         report("listen" if accurate else "asr", (k + 1) / len(pieces))
@@ -307,27 +290,28 @@ def run(job: Path):
         total, done, started = sum(pieces[k][1] - pieces[k][0] for k in todo), 0.0, time.time()
         report("asr", 0)
         for k in todo:
-            a, b, _, _ = pieces[k]
+            a, b, _ = pieces[k]
             text = recognise(rec, pcm, a, b).text.strip()
             if plausible(text, texts[k], b - a):
                 texts[k] = text
             done += b - a
             report("asr", done / total, (time.time() - started) * (total / done - 1))
         del rec
-    order, segs = {}, []
-    for (a, b, spk, more), text, (_, tokens, times) in zip(pieces, texts, heard):
+    words = []
+    for (a, b, more), text, (_, tokens, times) in zip(pieces, texts, heard):
         if not letters(text):
             continue
         if more and text[-1] in "。.":           # cut in the middle of a sentence
             text = text[:-1]
         fi = next((i for i, x in enumerate(bounds) if x and x[0] <= (a + b) / 2 <= x[1] + 0.5), 0)
-        who = order.setdefault(spk, len(order))
-        for start, stop, part, cs in sentences(text, char_times(text, tokens, times, b - a), a, b):
-            segs.append({"start": start, "end": stop, "speaker": who, "file": fi, "text": part, "cues": cs})
+        t = a + char_times(text, tokens, times, b - a)
+        t[-1] = max(t[-1], min(b, t[-1] + 0.4))
+        words.append({"file": fi, "text": text, "times": [round(float(x), 2) for x in t]})
+    write_json(job / "words.json", {"duration": round(len(pcm) / SR, 2), "pieces": words})
+    segs, names = segments(job, want)
     write_json(job / "result.json", {
         "segments": segs, "duration": round(real[-1][1], 2), "skipped": skipped,
-        "starts": [b[0] if b else None for b in bounds],
-        "speakers": {str(i): "" for i in range(len(order))} if want != 1 else {}})
+        "starts": [b[0] if b else None for b in bounds], "speakers": names, "count": want, "edited": False})
     del pcm
     pcm_path.unlink(missing_ok=True)
 

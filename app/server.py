@@ -5,7 +5,7 @@ from urllib.parse import quote
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 
-from engine import write_json
+from engine import segments, write_json
 
 HERE = Path(__file__).parent
 JOBS = Path(os.environ.get("DATA_DIR", "/data")) / "jobs"
@@ -77,6 +77,7 @@ def result(d):
 def public(m, d):
     if m["status"] == "running":
         m["progress"] = read(d / "progress.json", {"stage": "decode", "frac": 0, "left": None})
+    m["adjustable"] = m["status"] == "done" and m.get("speakers") != 1 and (d / "voices.npz").exists() and (d / "words.json").exists()
     m["audio"] = (d / "audio.m4a").exists() and m["status"] == "done"
     return m
 
@@ -229,7 +230,23 @@ async def patch(jid: str, req: Request):
                     s.pop("cues", None)
                 if "assign" in b and str(b["assign"]) in r["speakers"]:
                     s["speaker"] = int(b["assign"])
-            write_json(d / "result.json", r)
+            if "speaker" in b or "segment" in b:
+                r["edited"] = True
+                write_json(d / "result.json", r)
+    return {"ok": True}
+
+
+@app.post("/api/jobs/{jid}/speakers")
+def speakers(jid: str, count: int = 0):
+    """Separate the speakers again with another number (0 = detect). Starts from the recognised text: edits are lost."""
+    d = jdir(jid)
+    if not 0 <= count <= 12 or not public(read(d / "job.json"), d)["adjustable"]:
+        raise HTTPException(409, "bad_request")
+    segs, names = segments(d, count)
+    with lock:
+        r = read(d / "result.json")
+        r.update(segments=segs, speakers=names or {"0": ""}, count=count, edited=False)
+        write_json(d / "result.json", r)
     return {"ok": True}
 
 

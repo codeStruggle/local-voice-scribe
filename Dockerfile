@@ -12,13 +12,9 @@ RUN set -eu; mkdir -p /models/sense-voice; \
     mkdir /models/qwen3-asr; \
     mv $D/conv_frontend.onnx $D/encoder.int8.onnx $D/decoder.int8.onnx $D/tokenizer /models/qwen3-asr/; \
     curl -fsSL --retry 3 -o /models/vad.onnx $B/asr-models/silero_vad.onnx; \
-    D=sherpa-onnx-pyannote-segmentation-3-0; \
-    curl -fsSL --retry 3 $B/speaker-segmentation-models/$D.tar.bz2 | tar xj; \
-    mv $D/model.onnx /models/segmentation.onnx; \
-    curl -fsSL --retry 3 -o /models/speaker.onnx $B/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx; \
+    curl -fsSL --retry 3 -o /models/speaker.onnx $B/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx; \
     cd /models; printf '%s\n' \
-    "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079  segmentation.onnx" \
-    "f1ee61be04000b50392a63442e5dd9feaea7e81dddd494d3647cf1c3d88a1498  speaker.onnx" \
+    "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b  speaker.onnx" \
     "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6  vad.onnx" \
     "d22dc4423e0940e49884e903d2ea2f7e5567c14fc1aed97e4e26d6b8f208ef9e  qwen3-asr/conv_frontend.onnx" \
     "60748d3e6744a57c9c91e1b17424a6c2990567e8adceb0783940c03ed98fa9d9  qwen3-asr/encoder.int8.onnx" \

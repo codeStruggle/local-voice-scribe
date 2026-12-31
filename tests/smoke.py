@@ -51,6 +51,10 @@ assert "测试音频" in text and "和你们一起走过" in text
 assert "第四次办年度演讲" in text      # only the accurate model gets this right
 assert len(job["result"]["segments"]) >= 8
 assert len(job["result"]["speakers"]) == 4, job["result"]["speakers"]
+assert call("POST", path + "/speakers?count=2")[0] == 200
+assert len(call("GET", path)[1]["result"]["speakers"]) == 2
+assert call("POST", path + "/speakers?count=0")[0] == 200
+assert len(call("GET", path)[1]["result"]["speakers"]) == 4
 assert call("PATCH", path, {"speaker": "0", "name": "Anna"})[0] == 200
 assert "Anna：" in call("GET", path + "/export.txt")[1].decode()
 english = call("GET", path + "/export.txt?lang=en")[1].decode()

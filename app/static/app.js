@@ -8,7 +8,7 @@ async function api(path, o = {}) {
 }
 const post = (p, b) => api(p, {method: 'POST', body: b === undefined ? undefined : JSON.stringify(b)});
 function say(t, bad) { const m = $('#msg'); m.hidden = !t; m.textContent = t || ''; m.className = bad ? 'bad' : ''; }
-for (let i = 2; i <= 8; i++) { const o = new Option('', i); o.dataset.n = i; $('#spk').add(o); }
+for (const s of ['#spk', '#num']) for (let i = 2; i <= 8; i++) { const o = new Option('', i); o.dataset.n = i; $(s).add(o); }
 for (const id of ['spk', 'lang', 'eng']) { try { const v = localStorage[id]; if (v) $('#' + id).value = v; } catch {} $('#' + id).onchange = e => { try { localStorage[id] = e.target.value; } catch {} }; }
 const opts = () => ({speakers: +$('#spk').value, language: $('#lang').value, engine: $('#eng').value});
 
@@ -131,6 +131,7 @@ async function show() {
   links();
   $('#player').hidden = !J.audio; if (J.audio) au.src = `api/jobs/${J.id}/audio`;
   skippedNote();
+  $('#count').hidden = !J.adjustable; $('#num').value = J.result.count ?? 0;
   scrollTo(0, 0); body();
 }
 const links = () => { for (const k of ['txt', 'srt']) $(`[data-a=${k}]`).href = `api/jobs/${J.id}/export.${k}?lang=${UI}`; };
@@ -151,14 +152,31 @@ function body() {
     const d = el('div', 'seg'); d.dataset.i = i;
     if (P[s.speaker] !== undefined && s.speaker !== last) d.append(el('div', 'w c' + s.speaker % 6, who(s.speaker))); last = s.speaker;
     const t = el('time', '', hms(s.start - (many ? starts[s.file] || 0 : 0))); t.tabIndex = 0; t.setAttribute('role', 'button'); t.onclick = () => { au.currentTime = s.start; au.play(); }; t.onkeydown = e => { if (e.key === 'Enter') t.onclick(); };
-    const p = el('p', '', s.text); editable(p, v => api('jobs/' + J.id, {method: 'PATCH', body: JSON.stringify({segment: i, text: v})}).then(() => { s.text = v; }), () => s.text);
-    d.append(t, p); out.push(d); return out;
+    const p = el('p', '', s.text); editable(p, v => api('jobs/' + J.id, {method: 'PATCH', body: JSON.stringify({segment: i, text: v})}).then(() => { s.text = v; J.result.edited = true; }), () => s.text);
+    d.append(t, p); if (Object.keys(P).length > 1) d.append(picker(s, i, P)); out.push(d); return out;
   }));
 }
+/** Small numbered circle: shows who said the sentence and lets you give it to someone else. */
+function picker(s, i, P) {
+  const e = el('select', 'who c' + s.speaker % 6); e.title = T('assign'); e.setAttribute('aria-label', T('assign'));
+  const face = () => { for (const o of e.options) o.textContent = who(o.value); if (e.selectedIndex >= 0) e.selectedOptions[0].textContent = +e.value + 1; };
+  for (const k of Object.keys(P)) e.add(new Option('', k)); e.value = s.speaker; face();
+  e.onpointerdown = e.onfocus = () => { for (const o of e.options) o.textContent = who(o.value); }; e.onblur = face;
+  e.onchange = async () => { const k = +e.value; try { await api('jobs/' + J.id, {method: 'PATCH', body: JSON.stringify({segment: i, assign: k})}); s.speaker = k; J.result.edited = true; } catch (x) { note(T('not_saved', x.message)); } body(); };
+  return e;
+}
+$('#num').onchange = async e => {
+  const n = e.target.value;
+  if (J.result.edited && !confirm(T('lose_edits'))) { e.target.value = J.result.count ?? 0; return; }
+  e.target.disabled = true; const id = J.id;
+  try { await api(`jobs/${id}/speakers?count=${n}`, {method: 'POST'}); const j = await api('jobs/' + id); if (J && J.id === id) { J = j; body(); } }
+  catch (x) { note(T('not_saved', x.message)); e.target.value = J?.result.count ?? 0; }
+  e.target.disabled = false;
+};
 function rename(b, k) {
   const i = el('input'); i.value = who(k); i.maxLength = 60; i.setAttribute('aria-label', T('speaker_name')); i.style.cssText = 'font:inherit;font-size:16px;height:40px;width:9em;padding:0 10px;border-radius:10px;border:1px solid var(--acc);background:var(--card);color:var(--ink)';
   b.replaceWith(i); i.focus(); i.select(); let end = false;
-  const save = async ok => { if (end) return; end = true; const v = i.value.trim(); if (ok && v && v !== who(k)) try { await api('jobs/' + J.id, {method: 'PATCH', body: JSON.stringify({speaker: k, name: v})}); J.result.speakers[k] = v; } catch (e) { note(T('not_saved', e.message)); } body(); };
+  const save = async ok => { if (end) return; end = true; const v = i.value.trim(); if (ok && v && v !== who(k)) try { await api('jobs/' + J.id, {method: 'PATCH', body: JSON.stringify({speaker: k, name: v})}); J.result.speakers[k] = v; J.result.edited = true; } catch (e) { note(T('not_saved', e.message)); } body(); };
   i.onblur = () => save(true); i.onkeydown = e => { if (e.isComposing) return; if (e.key === 'Enter') save(true); if (e.key === 'Escape') save(false); };
 }
 au.ontimeupdate = () => { if (!J) return; const S = J.result.segments, t = au.currentTime; let k = -1; for (let i = 0; i < S.length && S[i].start <= t; i++) k = i; const o = $('.seg.now'), n = document.querySelector(`.seg[data-i="${k}"]`); if (o !== n) { o?.classList.remove('now'); n?.classList.add('now'); } };

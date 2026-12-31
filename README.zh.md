@@ -13,7 +13,8 @@
 - 上传录音或视频（m4a、mp3、wav、mp4、amr、微信 silk 等），或直接在网页里录音
 - 两种模式：**高准确**（Qwen3-ASR，默认）和**快速**（SenseVoice）
 - 按句子分段，点时间就从那一句播放
-- 区分说话人，可以改名，也可以修改文字
+- 区分说话人，包括较短的插话。之后可以随时改人数，立刻重新划分，不用重新转写
+- 可以给说话人改名、把某一句改成别人说的，也可以修改文字
 - 可复制全文，或导出 TXT、SRT 字幕
 - 多条短语音可以合成一份记录
 - 网页录音时每隔几秒就传到服务器，页面意外关闭也只丢一点
@@ -91,10 +92,11 @@ proxy_read_timeout 600s;
 ## 须知
 
 - 在 Mac 上要保持 Docker Desktop 运行。容器只能用 CPU，用不到苹果的 GPU 和神经引擎。
-- 在双核测试机上，1 小时录音用高准确模式约需 20–35 分钟，快速模式约 12 分钟；内存最多约 2 GB。
+- 在双核测试机上，1 小时录音用高准确模式约需 20–35 分钟（内存最多约 2 GB），快速模式约 5 分钟（不到 1 GB）。
 - 说话快、有笑声或插话时，高准确模式的错字明显更少。它的时间是借快速模型估算的，字幕可能差零点几秒。
-- 别人很短的插话（“对”“哇”）通常会算到主讲人头上。
-- 自动判断偶尔会多认出一个说话人。知道人数时，上传前直接选人数。
+- 不到半秒的插话（“对”“哇”）通常会算到主讲人头上。
+- 说得很少的人，自动判断可能会漏掉。知道人数就直接选：可以在上传前选，也可以之后在记录页面改。
+- 为了区分说话人，每条记录会在 `./data` 里保存声纹数据。它不会离开你的服务器，删除记录时一起删除。
 - 几个人同时说话时，只会转写其中一人。
 
 ## 模型和许可
@@ -102,7 +104,6 @@ proxy_read_timeout 600s;
 代码使用 [MIT 许可证](LICENSE)。镜像里的模型各有自己的许可（[说明和全文](licenses/README.md)）：
 [Qwen3-ASR 0.6B](https://github.com/QwenLM/Qwen3-ASR)、
 [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice)（FunASR 模型许可）、
-[pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0)、
-[3D-Speaker ERes2Net](https://github.com/modelscope/3D-Speaker)、
+[3D-Speaker CAM++](https://github.com/modelscope/3D-Speaker)、
 [Silero VAD](https://github.com/snakers4/silero-vad)，
 由 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 运行。
