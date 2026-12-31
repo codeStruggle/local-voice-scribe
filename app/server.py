@@ -30,7 +30,7 @@ async def guard(req: Request, call_next):
             except Exception:
                 ok = False
         if not ok:
-            return Response("需要密码", 401, {"WWW-Authenticate": 'Basic realm="Local Voice Scribe", charset="UTF-8"'})
+            return Response("Password required / 需要密码", 401, {"WWW-Authenticate": 'Basic realm="Local Voice Scribe", charset="UTF-8"'})
     # other websites cannot set this header, so they cannot change anything here
     if req.method not in ("GET", "HEAD") and req.headers.get("x-stt") != "1":
         return JSONResponse({"detail": "forbidden"}, 403)
@@ -46,7 +46,7 @@ async def guard(req: Request, call_next):
 
 def jdir(jid):
     if not re.fullmatch(r"[0-9]{14}-[0-9a-f]{8}", jid) or not (JOBS / jid / "job.json").exists():
-        raise HTTPException(404, "找不到这条记录")
+        raise HTTPException(404, "not_found")
     return JOBS / jid
 
 
@@ -61,10 +61,17 @@ def update(d, **kw):
     with lock:
         m = read(d / "job.json")
         if m is None:
-            raise HTTPException(404, "找不到这条记录")
+            raise HTTPException(404, "not_found")
         m.update(kw)
         write_json(d / "job.json", m)
         return m
+
+
+def result(d):
+    r = read(d / "result.json")
+    if r:                 # files written before 0.1.0 stored the default names in Chinese
+        r["speakers"] = {k: "" if n == f"说话人 {int(k) + 1}" else n for k, n in r["speakers"].items()}
+    return r
 
 
 def public(m, d):
@@ -106,7 +113,7 @@ def worker():
                 update(d, status="done", finished=time.time(), duration=r.get("duration"),
                        preview="".join(s["text"] for s in r.get("segments", [])[:4])[:80])
             else:
-                e = read(d / "error.json", {}).get("error") or "转写进程被中断，可能是内存不足"
+                e = read(d / "error.json", {}).get("error") or "killed"
                 update(d, status="error", error=e)
             (d / "progress.json").unlink(missing_ok=True)
 
@@ -141,15 +148,15 @@ async def create(req: Request):
     b = await req.json()
     names = [str(n)[:200] for n in b.get("files", [])][:500]
     if not names:
-        raise HTTPException(400, "没有文件")
+        raise HTTPException(400, "bad_request")
     lang = b.get("language", "auto")
     spk = int(b.get("speakers", 0))
     if lang not in LANGS or not 0 <= spk <= 12:
-        raise HTTPException(400, "参数不对")
+        raise HTTPException(400, "bad_request")
     jid = time.strftime("%Y%m%d%H%M%S") + "-" + secrets.token_hex(4)
     d = JOBS / jid
     d.mkdir()
-    title = str(b.get("title") or "").strip()[:120] or (names[0] if len(names) == 1 else f"{names[0]} 等 {len(names)} 个文件")
+    title = str(b.get("title") or "").strip()[:120] or (names[0] if len(names) == 1 else f"{names[0]} (+{len(names) - 1})")
     m = {"id": jid, "title": title, "created": time.time(), "files": [{"name": n} for n in names], "language": lang,
          "speakers": spk, "status": "recording" if b.get("recording") else "uploading"}
     write_json(d / "job.json", m)
@@ -162,11 +169,11 @@ async def put(jid: str, i: int, req: Request, offset: int = 0):
     d = jdir(jid)
     m = read(d / "job.json")
     if m["status"] not in ("uploading", "recording") or not 0 <= i < len(m["files"]):
-        raise HTTPException(409, "这条记录不能再上传")
+        raise HTTPException(409, "closed")
     p = d / f"src_{i}"
     have = p.stat().st_size if p.exists() else 0
     if offset < 0 or offset > have:
-        raise HTTPException(409, f"缺少前面的数据:{have}")
+        raise HTTPException(409, f"gap:{have}")
     other = sum(f.stat().st_size for f in d.glob("src_*") if f != p)
     with open(p, "r+b" if p.exists() else "wb") as f:
         f.seek(offset)
@@ -175,7 +182,7 @@ async def put(jid: str, i: int, req: Request, offset: int = 0):
         async for chunk in req.stream():
             n += len(chunk)
             if n + other > MAX_BYTES:
-                raise HTTPException(413, f"文件太大，上限 {MAX_BYTES / 1024 ** 3:g} GB")
+                raise HTTPException(413, f"too_big:{MAX_BYTES / 1024 ** 3:g}")
             await asyncio.to_thread(f.write, chunk)
     os.utime(d / "job.json")
     return {"size": n}
@@ -187,9 +194,9 @@ def start(jid: str):
     with lock:
         m = read(d / "job.json")
         if m["status"] not in ("uploading", "recording", "error"):
-            raise HTTPException(409, "已经在处理了")
+            raise HTTPException(409, "busy")
         if not all((d / f"src_{i}").exists() for i in range(len(m["files"]))):
-            raise HTTPException(409, "文件还没上传完")
+            raise HTTPException(409, "incomplete")
         m = update(d, status="queued", queued=time.time(), error=None)
     wake.set()
     return m
@@ -200,7 +207,7 @@ def get(jid: str):
     d = jdir(jid)
     m = public(read(d / "job.json"), d)
     if m["status"] == "done":
-        m["result"] = read(d / "result.json")
+        m["result"] = result(d)
     return m
 
 
@@ -210,10 +217,10 @@ async def patch(jid: str, req: Request):
     with lock:
         if "title" in b and str(b["title"]).strip():
             update(d, title=str(b["title"]).strip()[:120])
-        r = read(d / "result.json")
+        r = result(d)
         if r:
             if "speaker" in b and str(b["speaker"]) in r["speakers"]:
-                r["speakers"][str(b["speaker"])] = str(b.get("name", "")).strip()[:60] or f"说话人 {int(b['speaker']) + 1}"
+                r["speakers"][str(b["speaker"])] = str(b.get("name", "")).strip()[:60]     # empty = default name
             if "segment" in b and 0 <= int(b["segment"]) < len(r["segments"]):
                 s = r["segments"][int(b["segment"])]
                 if "text" in b:
@@ -241,7 +248,7 @@ def delete(jid: str):
 def audio(jid: str):
     p = jdir(jid) / "audio.m4a"
     if not p.exists():
-        raise HTTPException(404, "没有音频")
+        raise HTTPException(404, "not_found")
     return FileResponse(p, media_type="audio/mp4")
 
 
@@ -253,35 +260,45 @@ def hms(t, srt=False):
     return f"{h}:{m:02}:{s:02}" if h else f"{m:02}:{s:02}"
 
 
-def as_txt(m, r):
+def speaker(r, k, lang):
+    """Name of a speaker; empty if speakers were not separated. Unnamed ones are numbered in the chosen language."""
+    n = r["speakers"].get(str(k))
+    if n is None:
+        return ""
+    return n or f"{'说话人' if lang == 'zh' else 'Speaker'} {int(k) + 1}"
+
+
+def as_txt(m, r, lang):
+    colon, left, right = ("：", "【", "】") if lang == "zh" else (": ", "== ", " ==")
     lines, last = [m["title"], ""], None
     many = len(m["files"]) > 1
     for s in r["segments"]:
         if many and s["file"] != last:
-            lines += [f"【{m['files'][s['file']]['name']}】"]
+            lines += [left + m["files"][s["file"]]["name"] + right]
             last = s["file"]
         t = s["start"] - (r["starts"][s["file"]] or 0 if many else 0)
-        who = r["speakers"].get(str(s["speaker"]))
-        lines.append(f"[{hms(max(0, t))}] " + (f"{who}：" if who else "") + s["text"])
+        who = speaker(r, s["speaker"], lang)
+        lines.append(f"[{hms(max(0, t))}] " + (who + colon if who else "") + s["text"])
     return "\n".join(lines) + "\n"
 
 
-def as_srt(r):
+def as_srt(r, lang):
+    colon = "：" if lang == "zh" else ": "
     out = []
     for s in r["segments"]:
-        who = r["speakers"].get(str(s["speaker"]))
+        who = speaker(r, s["speaker"], lang)
         for a, b, t in s.get("cues") or [[s["start"], s["end"], s["text"]]]:
-            out.append(f"{len(out) + 1}\n{hms(a, True)} --> {hms(b, True)}\n" + (f"{who}：" if who and len(r['speakers']) > 1 else "") + t + "\n")
+            out.append(f"{len(out) + 1}\n{hms(a, True)} --> {hms(b, True)}\n" + (who + colon if who and len(r["speakers"]) > 1 else "") + t + "\n")
     return "\n".join(out)
 
 
 @app.get("/api/jobs/{jid}/export.{kind}")
-def export(jid: str, kind: str):
+def export(jid: str, kind: str, lang: str = "zh"):
     d = jdir(jid)
-    m, r = read(d / "job.json"), read(d / "result.json")
+    m, r = read(d / "job.json"), result(d)
     if m["status"] != "done" or kind not in ("txt", "srt"):
-        raise HTTPException(404, "还没有结果")
-    body = as_txt(m, r) if kind == "txt" else as_srt(r)
+        raise HTTPException(404, "not_found")
+    body = as_txt(m, r, lang) if kind == "txt" else as_srt(r, lang)
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", re.sub(r"\.\w{2,4}$", "", m["title"]))[:80] or "transcript"
     return PlainTextResponse(body, headers={"Content-Disposition": f"attachment; filename=\"transcript.{kind}\"; filename*=UTF-8''{quote(name)}.{kind}"})
 
@@ -293,6 +310,6 @@ def index():
 
 @app.get("/{name}")
 def static(name: str):
-    if name not in ("app.js", "style.css", "icon.svg"):
+    if name not in ("app.js", "i18n.js", "style.css", "icon.svg"):
         raise HTTPException(404)
     return FileResponse(HERE / "static" / name, headers={"Cache-Control": "no-cache"})

@@ -54,7 +54,7 @@ def decode(src: Path, out):
     if tmp:
         tmp.unlink(missing_ok=True)
     if n < SR // 10:
-        raise ValueError("这个文件里没有可用的声音，或格式不支持" + (f"（{err.splitlines()[-1][:160]}）" if err else ""))
+        raise ValueError("no_audio" + (":" + err.splitlines()[-1][:160] if err else ""))
     return n
 
 
@@ -194,7 +194,7 @@ def run(job: Path):
             report("decode", (i + 1) / len(files))
     real = [b for b in bounds if b]
     if not real:
-        raise ValueError("这些文件里都没有可用的声音，或格式不支持")
+        raise ValueError("no_audio")
     report("encode", 1)
     pcm = np.memmap(pcm_path, np.int16, "r")
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i",
@@ -227,7 +227,7 @@ def run(job: Path):
     write_json(job / "result.json", {
         "segments": segs, "duration": round(real[-1][1], 2), "skipped": skipped,
         "starts": [b[0] if b else None for b in bounds],
-        "speakers": {str(i): f"说话人 {i + 1}" for i in range(len(order))} if want != 1 else {}})
+        "speakers": {str(i): "" for i in range(len(order))} if want != 1 else {}})
     del pcm
     pcm_path.unlink(missing_ok=True)
 
@@ -241,5 +241,5 @@ if __name__ == "__main__":
         if not isinstance(e, ValueError):
             import traceback
             traceback.print_exc()
-        write_json(job / "error.json", {"error": str(e) if isinstance(e, ValueError) else f"转写出错：{type(e).__name__}: {e}"[:300]})
+        write_json(job / "error.json", {"error": str(e) if isinstance(e, ValueError) else f"failed:{type(e).__name__}: {e}"[:300]})
         sys.exit(1)

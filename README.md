@@ -17,7 +17,9 @@ Self-hosted transcription for meetings and voice messages, with speaker separati
 - While recording, audio is sent to the server every few seconds, so little is lost if the page closes
 - Nothing leaves your server. Internet access is needed only to download the image
 
-Recognition is tuned for **Chinese**. English, Japanese, Korean and Cantonese also work. German is not supported yet. The web page is in Chinese only for now.
+Recognition is tuned for **Chinese**. English, Japanese, Korean and Cantonese also work. German is not supported yet.
+
+The web page is available in English and Chinese. It follows your browser's language and has a button to switch.
 
 ## Install
 
