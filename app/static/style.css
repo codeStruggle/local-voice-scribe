@@ -15,7 +15,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,[contenteditable]:focu
 .drop.over{background:var(--hl);border-color:var(--acc)}.drop span{color:var(--mut);font-size:14px}.drop input{position:absolute;opacity:0;width:1px;height:1px}
 .recbtn{width:100%;margin-top:12px;gap:10px;background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600;min-height:50px}
 .recbtn i{width:12px;height:12px;border-radius:50%;background:currentColor}.recbtn.on{background:var(--bad);border-color:var(--bad)}.recbtn.on i{border-radius:2px}
-.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.opts label{color:var(--mut);font-size:14px;min-width:0}.opts select{display:block;width:100%;font-size:16px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.opts .wide{grid-column:1/-1}.opts label{color:var(--mut);font-size:14px;min-width:0}.opts select{display:block;width:100%;font-size:16px}
 .check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:15px}.check input{width:20px;height:20px;margin-top:3px;flex:none;accent-color:var(--acc)}
 #msg,.note{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:var(--hl);font-size:15px;overflow-wrap:anywhere}#msg.bad{color:var(--bad)}
 #list{list-style:none;padding:0;margin:20px 0}#list li{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;padding:12px 14px;overflow-wrap:anywhere}

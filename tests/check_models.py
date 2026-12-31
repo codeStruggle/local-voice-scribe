@@ -140,6 +140,9 @@ def main():
     broken = changed_downloads()
     if CURRENT not in found:
         broken.append(f"`{NAME.format(CURRENT)}.tar.bz2`（已被移除）")
+    qwen = re.search(r"sherpa-onnx-qwen3-asr-\S+?-\d{4}-\d\d-\d\d", DOCKERFILE)[0]
+    if qwen + ".tar.bz2" not in {a["name"] for a in listed}:
+        broken.append(f"`{qwen}.tar.bz2`（已被移除）")
     since = (dt.datetime.now(dt.UTC) - dt.timedelta(days=32)).strftime("%Y-%m-%d")
     other = sorted(a["name"] for a in listed if a["created_at"][:10] >= since and "sense-voice" not in a["name"]
                    and re.search(r"zh|chinese|funasr|qwen|paraformer|multi", a["name"], re.I))

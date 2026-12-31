@@ -9,8 +9,8 @@ async function api(path, o = {}) {
 const post = (p, b) => api(p, {method: 'POST', body: b === undefined ? undefined : JSON.stringify(b)});
 function say(t, bad) { const m = $('#msg'); m.hidden = !t; m.textContent = t || ''; m.className = bad ? 'bad' : ''; }
 for (let i = 2; i <= 8; i++) { const o = new Option('', i); o.dataset.n = i; $('#spk').add(o); }
-for (const id of ['spk', 'lang']) { try { const v = localStorage[id]; if (v) $('#' + id).value = v; } catch {} $('#' + id).onchange = e => { try { localStorage[id] = e.target.value; } catch {} }; }
-const opts = () => ({speakers: +$('#spk').value, language: $('#lang').value});
+for (const id of ['spk', 'lang', 'eng']) { try { const v = localStorage[id]; if (v) $('#' + id).value = v; } catch {} $('#' + id).onchange = e => { try { localStorage[id] = e.target.value; } catch {} }; }
+const opts = () => ({speakers: +$('#spk').value, language: $('#lang').value, engine: $('#eng').value});
 
 // ---------- upload ----------
 let busy = false;
@@ -106,7 +106,7 @@ function draw(a) {
     const st = {done: j.duration ? T('length', hms(j.duration)) : '', queued: T('queued'), running: '', error: '', uploading: T(sent.has(j.id) ? 'st_uploading' : 'st_upload_bad'), recording: T(sent.has(j.id) ? 'st_recording' : 'st_rec_bad')}[j.status];
     li.append(el('div', 'm', [when, st].filter(Boolean).join(' · ')));
     if (j.status === 'done') li.append(el('div', 'p', j.preview || T('nothing')));
-    if (j.status === 'running') { const p = el('progress'), g = j.progress; p.max = 1; p.value = g.frac; li.append(el('div', 'm', `${T('s_' + g.stage)} ${Math.floor(g.frac * 100)}%`), p); }
+    if (j.status === 'running') { const p = el('progress'), g = j.progress; p.max = 1; p.value = g.frac; li.append(el('div', 'm', `${T('s_' + g.stage)} ${Math.floor(g.frac * 100)}%${g.left > 20 ? ' · ' + T('left', Math.ceil(g.left / 60)) : ''}`), p); }
     if (j.status === 'error') li.append(el('div', 'err', errText(j.error)));
     if (j.status !== 'done' && !sent.has(j.id)) {
       const row = el('div', 'row');

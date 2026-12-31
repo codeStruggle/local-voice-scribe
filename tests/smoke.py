@@ -48,6 +48,8 @@ assert job["status"] == "done", job
 text = "".join(s["text"] for s in job["result"]["segments"])
 print(text)
 assert "测试音频" in text and "和你们一起走过" in text
+assert "第四次办年度演讲" in text      # only the accurate model gets this right
+assert len(job["result"]["segments"]) >= 8
 assert len(job["result"]["speakers"]) == 4, job["result"]["speakers"]
 assert call("PATCH", path, {"speaker": "0", "name": "Anna"})[0] == 200
 assert "Anna：" in call("GET", path + "/export.txt")[1].decode()
@@ -56,6 +58,9 @@ assert "Anna: " in english and "Speaker 2: " in english
 assert b" --> " in call("GET", path + "/export.srt")[1]
 assert call("GET", path + "/audio")[0] == 200
 assert call("DELETE", path)[0] == 200 and call("GET", path)[0] == 404
+
+path, job = transcribe(open(wav, "rb").read(), "meeting.wav", language="zh", engine="fast", speakers=1)
+assert job["status"] == "done" and "测试音频" in "".join(s["text"] for s in job["result"]["segments"]), job
 
 path, job = transcribe(b"not audio", "broken.mp3")
 assert job["status"] == "error" and job["error"].startswith("no_audio")

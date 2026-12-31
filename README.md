@@ -11,8 +11,10 @@ Self-hosted transcription for meetings and voice messages, with speaker separati
 ## Features
 
 - Upload recordings or videos (m4a, mp3, wav, mp4, amr, WeChat silk and others), or record in the browser
+- Two modes: **Accurate** (Qwen3-ASR, the default) and **Fast** (SenseVoice)
+- Splits the text into sentences. Click a time stamp to hear that sentence
 - Tells speakers apart. You can rename them and correct the text
-- Click a time stamp to hear that spot; copy the text or export TXT and SRT
+- Copy the text or export TXT and SRT
 - Joins many short voice messages into one transcript
 - While recording, audio is sent to the server every few seconds, so little is lost if the page closes
 - Nothing leaves your server. Internet access is needed only to download the image
@@ -25,7 +27,7 @@ The web page is available in English and Chinese. It follows your browser's lang
 
 ### Use the published image
 
-You need Docker with Compose, about 2 GB of RAM for a one-hour recording and a 64-bit CPU: x86-64 or ARM64 (Apple Silicon, for example). Docker picks the right image by itself.
+You need Docker with Compose, about 3 GB of free RAM and a 64-bit CPU: x86-64 or ARM64 (Apple Silicon, for example). Docker picks the right image by itself.
 
 ```bash
 mkdir local-voice-scribe && cd local-voice-scribe
@@ -42,7 +44,7 @@ The image already contains the speech models. Then open `http://SERVER-IP:8090`.
 
 ### Build the image locally
 
-Use this if you changed the code or prefer not to use the published image. You need Git, about 5 GB of free disk space and internet access during the build.
+Use this if you changed the code or prefer not to use the published image. You need Git, about 8 GB of free disk space and internet access during the build.
 
 ```bash
 git clone https://github.com/codeStruggle/local-voice-scribe
@@ -51,7 +53,7 @@ echo 'APP_PASSWORD=choose-a-password' > .env
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
-The build downloads about 210 MB of speech models and stops if a checksum does not match. The image is built for the CPU type of your machine and is called `local-voice-scribe:local`.
+The build downloads about 1.1 GB of speech models and stops if a checksum does not match. The image is built for the CPU type of your machine and is called `local-voice-scribe:local`.
 
 To update, run `git pull` and then the last command again. To avoid typing both file names, add this line to `.env`; after that, `docker compose up -d --build` is enough:
 
@@ -89,13 +91,16 @@ Transcripts and compressed audio (about 21 MB per hour) are stored in `./data`. 
 ## Good to know
 
 - On a Mac, Docker Desktop must be running. Containers there use only the CPU, not the Apple GPU or Neural Engine.
-- One hour of audio took about 12 minutes and 1.4 GB of RAM on a 2-core test machine.
+- On a 2-core test machine, one hour of audio takes about 20 to 35 minutes in Accurate mode and about 12 minutes in Fast mode. Both need up to about 2 GB of RAM.
+- Accurate mode makes clearly fewer mistakes in fast speech, laughter and interjections. Its word times are estimated from the Fast model, so subtitles can be off by a fraction of a second.
+- Short interjections such as "yes" or "wow" from someone else usually end up with the main speaker.
 - Automatic speaker detection sometimes finds one speaker too many. If you know the number, choose it before you upload.
 - When people talk at the same time, only one of them is transcribed.
 
 ## Models and licence
 
 The code is under the [MIT licence](LICENSE). The models in the image have their own licences ([details and full texts](licenses/README.md)):
+[Qwen3-ASR 0.6B](https://github.com/QwenLM/Qwen3-ASR),
 [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) (FunASR model licence),
 [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0),
 [3D-Speaker ERes2Net](https://github.com/modelscope/3D-Speaker) and

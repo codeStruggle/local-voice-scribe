@@ -11,8 +11,10 @@
 ## 功能
 
 - 上传录音或视频（m4a、mp3、wav、mp4、amr、微信 silk 等），或直接在网页里录音
+- 两种模式：**高准确**（Qwen3-ASR，默认）和**快速**（SenseVoice）
+- 按句子分段，点时间就从那一句播放
 - 区分说话人，可以改名，也可以修改文字
-- 点时间就从那里播放；可复制全文，或导出 TXT、SRT 字幕
+- 可复制全文，或导出 TXT、SRT 字幕
 - 多条短语音可以合成一份记录
 - 网页录音时每隔几秒就传到服务器，页面意外关闭也只丢一点
 - 录音不离开你的服务器，只有下载镜像时需要外网
@@ -25,7 +27,7 @@
 
 ### 使用已发布的镜像
 
-需要 Docker 和 Compose，以及 64 位 CPU：x86-64 或 ARM64（例如苹果芯片），Docker 会自动选对镜像。转 1 小时录音约需 2 GB 内存。
+需要 Docker 和 Compose，以及 64 位 CPU：x86-64 或 ARM64（例如苹果芯片），Docker 会自动选对镜像。需要约 3 GB 空闲内存。
 
 ```bash
 mkdir local-voice-scribe && cd local-voice-scribe
@@ -42,7 +44,7 @@ docker compose up -d
 
 ### 在本地构建镜像
 
-适合改过代码，或不想用已发布镜像的情况。需要 Git、约 5 GB 空闲硬盘，构建时要能上网。
+适合改过代码，或不想用已发布镜像的情况。需要 Git、约 8 GB 空闲硬盘，构建时要能上网。
 
 ```bash
 git clone https://github.com/codeStruggle/local-voice-scribe
@@ -51,7 +53,7 @@ echo 'APP_PASSWORD=换成你自己的密码' > .env
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
-构建时会下载约 210 MB 语音模型，校验不符就会停止。镜像按本机的 CPU 类型构建，名字是 `local-voice-scribe:local`。
+构建时会下载约 1.1 GB 语音模型，校验不符就会停止。镜像按本机的 CPU 类型构建，名字是 `local-voice-scribe:local`。
 
 更新时先运行 `git pull`，再运行一次最后那条命令。不想每次都写两个文件名，可以在 `.env` 里加上下面这行，以后只要 `docker compose up -d --build`：
 
@@ -89,13 +91,16 @@ proxy_read_timeout 600s;
 ## 须知
 
 - 在 Mac 上要保持 Docker Desktop 运行。容器只能用 CPU，用不到苹果的 GPU 和神经引擎。
-- 在双核测试机上，1 小时录音约需 12 分钟、1.4 GB 内存。
+- 在双核测试机上，1 小时录音用高准确模式约需 20–35 分钟，快速模式约 12 分钟；内存最多约 2 GB。
+- 说话快、有笑声或插话时，高准确模式的错字明显更少。它的时间是借快速模型估算的，字幕可能差零点几秒。
+- 别人很短的插话（“对”“哇”）通常会算到主讲人头上。
 - 自动判断偶尔会多认出一个说话人。知道人数时，上传前直接选人数。
 - 几个人同时说话时，只会转写其中一人。
 
 ## 模型和许可
 
 代码使用 [MIT 许可证](LICENSE)。镜像里的模型各有自己的许可（[说明和全文](licenses/README.md)）：
+[Qwen3-ASR 0.6B](https://github.com/QwenLM/Qwen3-ASR)、
 [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice)（FunASR 模型许可）、
 [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0)、
 [3D-Speaker ERes2Net](https://github.com/modelscope/3D-Speaker)、

@@ -76,7 +76,7 @@ def result(d):
 
 def public(m, d):
     if m["status"] == "running":
-        m["progress"] = read(d / "progress.json", {"stage": "decode", "frac": 0})
+        m["progress"] = read(d / "progress.json", {"stage": "decode", "frac": 0, "left": None})
     m["audio"] = (d / "audio.m4a").exists() and m["status"] == "done"
     return m
 
@@ -151,13 +151,14 @@ async def create(req: Request):
         raise HTTPException(400, "bad_request")
     lang = b.get("language", "auto")
     spk = int(b.get("speakers", 0))
-    if lang not in LANGS or not 0 <= spk <= 12:
+    engine = b.get("engine", "accurate")
+    if engine not in ("accurate", "fast") or lang not in LANGS or not 0 <= spk <= 12:
         raise HTTPException(400, "bad_request")
     jid = time.strftime("%Y%m%d%H%M%S") + "-" + secrets.token_hex(4)
     d = JOBS / jid
     d.mkdir()
     title = str(b.get("title") or "").strip()[:120] or (names[0] if len(names) == 1 else f"{names[0]} (+{len(names) - 1})")
-    m = {"id": jid, "title": title, "created": time.time(), "files": [{"name": n} for n in names], "language": lang,
+    m = {"id": jid, "title": title, "created": time.time(), "files": [{"name": n} for n in names], "language": lang, "engine": engine,
          "speakers": spk, "status": "recording" if b.get("recording") else "uploading"}
     write_json(d / "job.json", m)
     return m
