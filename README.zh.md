@@ -6,7 +6,7 @@
 
 [English](README.md) | **中文**
 
-<img src="assets/screenshot.zh.png" width="320" alt="四位说话人的文字记录和播放器">
+<img src="assets/home.zh.png" width="300" alt="首页：上传、录音按钮和记录列表"> <img src="assets/transcript.zh.png" width="300" alt="文字记录：说话人和播放器">
 
 ## 功能
 

@@ -6,7 +6,7 @@ Self-hosted transcription for meetings and voice messages, with speaker separati
 
 **English** | [中文](README.zh.md)
 
-<img src="assets/screenshot.png" width="320" alt="Transcript with four named speakers and an audio player">
+<img src="assets/home.en.png" width="300" alt="Start page with upload, recording button and list of transcripts"> <img src="assets/transcript.en.png" width="300" alt="Transcript with named speakers and audio player">
 
 ## Features
 
