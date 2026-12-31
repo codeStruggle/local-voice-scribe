@@ -226,7 +226,11 @@ def segments(job: Path, want):
     line = np.zeros(int(words["duration"] * 10) + 2, int)
     if want != 1 and (job / "voices.npz").exists():
         v = np.load(job / "voices.npz")
-        line = speakers.timeline(v["starts"], v["prints"].astype(np.float32), want, words["duration"])
+        # music and noises have a "voice" too: compare only where words were recognised
+        spoken = np.sort([t for p in words["pieces"] for c, t in zip(p["text"], p["times"]) if c.isalnum()])
+        starts = v["starts"]
+        said = np.searchsorted(spoken, starts + speakers.WIN) - np.searchsorted(spoken, starts) >= 2
+        line = speakers.timeline(starts[said], v["prints"][said].astype(np.float32), want, words["duration"])
     order, segs = {}, []
     for p in words["pieces"]:
         for a, b, spk in speakers.by_speaker(p["text"], p["times"], line):

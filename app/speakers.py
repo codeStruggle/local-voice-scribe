@@ -9,7 +9,7 @@ import numpy as np
 SR = 16000
 WIN, HOP = 1.0, 0.3        # seconds
 SAME = 0.6                 # windows further apart than this are not grouped (cosine distance)
-CLOSE = 0.5                # groups more similar than this are one person
+CLOSE = 0.46               # groups more similar than this are one person
 MOST = 5000                # windows used for grouping; longer recordings are sampled evenly
 
 
