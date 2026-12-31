@@ -1,0 +1,33 @@
+name: Model check
+
+# Once a month: is there a newer speech model? If so, compare it and open an issue. Changes nothing.
+on:
+  schedule:
+    - cron: "23 5 3 * *"
+  workflow_dispatch:
+  push:                # try it out whenever the check itself changes
+    branches: [main]
+    paths: [tests/check_models.py, .github/workflows/model-check.yml]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -q $(grep -E "^(numpy|sherpa-onnx)==" app/requirements.txt)
+      - run: python tests/check_models.py report.md | tee out.txt
+      - name: Open an issue
+        run: |
+          TITLE=$(sed -n 's/^title=//p' out.txt)
+          if [ -z "$TITLE" ]; then echo "No news"; exit 0; fi
+          if gh issue list --state all --limit 500 --json title --jq '.[].title' | grep -qxF -- "$TITLE"; then echo "Already reported"; exit 0; fi
+          gh issue create --title "$TITLE" --body-file report.md
