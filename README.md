@@ -21,6 +21,8 @@ Recognition is tuned for **Chinese**. English, Japanese, Korean and Cantonese al
 
 ## Install
 
+### Use the published image
+
 You need Docker with Compose, about 2 GB of RAM for a one-hour recording and a 64-bit CPU: x86-64 or ARM64 (Apple Silicon, for example). Docker picks the right image by itself.
 
 ```bash
@@ -36,7 +38,24 @@ The image already contains the speech models. Then open `http://SERVER-IP:8090`.
 
 **Fixed version:** replace `latest` in `docker-compose.yml` with a version from the [releases](https://github.com/codeStruggle/local-voice-scribe/releases), for example `0.1.0`.
 
-**Build it yourself:** clone the repository and run `docker build -t ghcr.io/codestruggle/local-voice-scribe:latest .`
+### Build the image locally
+
+Use this if you changed the code or prefer not to use the published image. You need Git, about 5 GB of free disk space and internet access during the build.
+
+```bash
+git clone https://github.com/codeStruggle/local-voice-scribe
+cd local-voice-scribe
+echo 'APP_PASSWORD=choose-a-password' > .env
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+The build downloads about 210 MB of speech models and stops if a checksum does not match. The image is built for the CPU type of your machine and is called `local-voice-scribe:local`.
+
+To update, run `git pull` and then the last command again. To avoid typing both file names, add this line to `.env`; after that, `docker compose up -d --build` is enough:
+
+```
+COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
+```
 
 ## Recording in the browser needs HTTPS
 

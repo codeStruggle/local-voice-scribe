@@ -21,6 +21,8 @@
 
 ## 安装
 
+### 使用已发布的镜像
+
 需要 Docker 和 Compose，以及 64 位 CPU：x86-64 或 ARM64（例如苹果芯片），Docker 会自动选对镜像。转 1 小时录音约需 2 GB 内存。
 
 ```bash
@@ -36,7 +38,24 @@ docker compose up -d
 
 **固定版本：** 把 `docker-compose.yml` 里的 `latest` 换成 [Releases](https://github.com/codeStruggle/local-voice-scribe/releases) 里的版本号，例如 `0.1.0`。
 
-**自己构建：** 克隆仓库后运行 `docker build -t ghcr.io/codestruggle/local-voice-scribe:latest .`
+### 在本地构建镜像
+
+适合改过代码，或不想用已发布镜像的情况。需要 Git、约 5 GB 空闲硬盘，构建时要能上网。
+
+```bash
+git clone https://github.com/codeStruggle/local-voice-scribe
+cd local-voice-scribe
+echo 'APP_PASSWORD=换成你自己的密码' > .env
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+构建时会下载约 210 MB 语音模型，校验不符就会停止。镜像按本机的 CPU 类型构建，名字是 `local-voice-scribe:local`。
+
+更新时先运行 `git pull`，再运行一次最后那条命令。不想每次都写两个文件名，可以在 `.env` 里加上下面这行，以后只要 `docker compose up -d --build`：
+
+```
+COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
+```
 
 ## 网页录音需要 HTTPS
 
